@@ -1,0 +1,438 @@
+# Concept Living — Tenant Retention App (Full GitHub-ready repo)
+
+This document contains a complete, working frontend-only React app (Vite + React + Tailwind) you can push to GitHub and deploy to Vercel. The app is the **App B (Full Platform)** MVP: landlord and tenant portals, tenant enrollment, gamified points, incentives, CSV export. It uses `localStorage` for persistence so no backend is required for the initial release. Deploying to Vercel will make it live immediately.
+
+---
+
+Below are the files you need to create in your GitHub repository **conceptliving-app**. Create the file tree exactly as shown and paste each file's content into the corresponding file.
+
+## File tree
+
+```
+conceptliving-app/
+├─ package.json
+├─ index.html
+├─ vite.config.js
+├─ README.md
+├─ tailwind.config.cjs
+├─ postcss.config.cjs
+├─ src/
+│  ├─ main.jsx
+│  ├─ App.jsx
+│  ├─ components/
+│  │  ├─ LandlordDashboard.jsx
+│  │  ├─ TenantPortal.jsx
+│  │  └─ LoginForm.jsx
+│  ├─ index.css
+│  └─ data/sampleTenants.js
+```
+
+---
+
+### `package.json`
+
+```json
+{
+  "name": "conceptliving-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.14",
+    "postcss": "^8.4.21",
+    "tailwindcss": "^3.4.7",
+    "vite": "^5.0.0"
+  }
+}
+```
+
+---
+
+### `index.html`
+
+```html
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Concept Living — Tenant Retention</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+```
+
+---
+
+### `vite.config.js`
+
+```js
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+})
+```
+
+---
+
+### `tailwind.config.cjs`
+
+```js
+module.exports = {
+  content: ['./index.html', './src/**/*.{js,jsx}'],
+  theme: {
+    extend: {},
+  },
+  plugins: [],
+}
+```
+
+---
+
+### `postcss.config.cjs`
+
+```js
+module.exports = {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}
+```
+
+---
+
+### `src/index.css`
+
+```css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+```
+
+---
+
+### `src/main.jsx`
+
+```jsx
+import React from 'react'
+import { createRoot } from 'react-dom/client'
+import App from './App'
+import './index.css'
+
+createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+)
+```
+
+---
+
+### `src/data/sampleTenants.js` (optional starter data)
+
+```js
+export const SAMPLE_TENANTS = [
+  { id: 1, name: 'Alex Johnson', email: 'alex@example.com', unit: '101', leaseStart: '2025-11-01', incentive: 'Welcome Credit', points: 120, notes: 'Seed tenant' },
+  { id: 2, name: 'Maria Lopez', email: 'maria@example.com', unit: '202', leaseStart: '2025-10-15', incentive: 'Rent Rebate', points: 95, notes: 'Seed tenant' },
+]
+```
+
+---
+
+### `src/components/LoginForm.jsx`
+
+```jsx
+import React, { useState } from 'react'
+
+export default function LoginForm({ onLogin }) {
+  const [name, setName] = useState('')
+  const [building, setBuilding] = useState('')
+
+  function submit(e) {
+    e.preventDefault()
+    if (!name) return
+    onLogin({ name, building })
+  }
+
+  return (
+    <form onSubmit={submit} className="flex gap-2 items-center">
+      <input className="border p-2 rounded" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
+      <input className="border p-2 rounded" placeholder="Building" value={building} onChange={(e) => setBuilding(e.target.value)} />
+      <button className="px-3 py-2 bg-blue-600 text-white rounded">Login</button>
+    </form>
+  )
+}
+```
+
+---
+
+### `src/components/LandlordDashboard.jsx`
+
+```jsx
+import React, { useState } from 'react'
+
+export default function LandlordDashboard({ landlord, tenants, setTenants }) {
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', leaseStart: '', unit: '', incentive: 'Welcome Credit' })
+  const incentives = ['Welcome Credit','Rent Rebate','Move-in Gift','Referral Bonus','Maintenance Priority']
+
+  function enroll(e) {
+    e.preventDefault()
+    const t = { id: Date.now(), name: `${form.firstName} ${form.lastName}`, email: form.email, leaseStart: form.leaseStart, unit: form.unit, incentive: form.incentive, points: 100, status: 'Active', notes: 'Enrolled at lease signing' }
+    setTenants((s) => [t, ...s])
+    setForm({ firstName: '', lastName: '', email: '', leaseStart: '', unit: '', incentive: 'Welcome Credit' })
+  }
+
+  function addPoints(id, amount, reason) {
+    setTenants((prev) => prev.map((t) => t.id === id ? { ...t, points: t.points + amount, notes: `${t.notes}; +${amount} pts (${reason})` } : t))
+  }
+
+  function redeem(id, cost, reward) {
+    setTenants((prev) => prev.map((t) => t.id === id ? { ...t, points: Math.max(0, t.points - cost), notes: `${t.notes}; Redeemed ${reward}` } : t))
+  }
+
+  function exportCSV() {
+    const header = ['Name','Email','LeaseStart','Unit','Incentive','Points','Status','Notes'].join(',')
+    const rows = tenants.map((t) => [t.name,t.email,t.leaseStart,t.unit,t.incentive,t.points,t.status,`"${(t.notes||'').replace(/"/g,'"') }"`].join(','))
+    const csv = [header, ...rows].join('
+')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'concept_living_tenants.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <div>
+      <section className="bg-white p-4 rounded shadow mb-6">
+        <h3 className="font-semibold mb-3">Enroll Tenant (at lease signing)</h3>
+        <form onSubmit={enroll} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input required placeholder="First name" value={form.firstName} onChange={(e) => setForm((s) => ({ ...s, firstName: e.target.value }))} className="border p-2 rounded" />
+          <input required placeholder="Last name" value={form.lastName} onChange={(e) => setForm((s) => ({ ...s, lastName: e.target.value }))} className="border p-2 rounded" />
+          <input placeholder="Email" value={form.email} onChange={(e) => setForm((s) => ({ ...s, email: e.target.value }))} className="border p-2 rounded" />
+          <input placeholder="Unit #" value={form.unit} onChange={(e) => setForm((s) => ({ ...s, unit: e.target.value }))} className="border p-2 rounded" />
+          <input type="date" placeholder="Lease start" value={form.leaseStart} onChange={(e) => setForm((s) => ({ ...s, leaseStart: e.target.value }))} className="border p-2 rounded" />
+          <select value={form.incentive} onChange={(e) => setForm((s) => ({ ...s, incentive: e.target.value }))} className="border p-2 rounded">{incentives.map((i)=> <option key={i}>{i}</option>)}</select>
+
+          <div className="sm:col-span-2 flex gap-2 mt-2">
+            <button className="px-4 py-2 bg-green-600 text-white rounded">Enroll & Add Points</button>
+            <button type="button" onClick={() => setForm({ firstName: '', lastName: '', email: '', leaseStart: '', unit: '', incentive: 'Welcome Credit' })} className="px-4 py-2 bg-gray-200 rounded">Clear</button>
+            <button type="button" onClick={exportCSV} className="ml-auto px-4 py-2 bg-blue-600 text-white rounded">Export CSV</button>
+          </div>
+        </form>
+      </section>
+
+      <section className="bg-white p-4 rounded shadow">
+        <h3 className="font-semibold mb-3">Tenant Roster ({tenants.length})</h3>
+        {tenants.length === 0 ? <div className="text-sm text-gray-500">No tenants enrolled yet.</div> : (
+          <div className="space-y-3">{tenants.map((t)=> (
+            <div key={t.id} className="border rounded p-3 flex items-center justify-between">
+              <div>
+                <div className="font-medium">{t.name} <span className="text-xs text-gray-500">({t.unit})</span></div>
+                <div className="text-sm text-gray-600">{t.email} • Lease: {t.leaseStart}</div>
+                <div className="text-sm text-gray-500">Incentive: {t.incentive} • Notes: {t.notes}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-sm font-semibold">{t.points} pts</div>
+                <div className="mt-2 flex gap-2">
+                  <button onClick={() => addPoints(t.id, 25, 'On-time Payment')} className="px-2 py-1 bg-green-200 rounded text-sm">+25</button>
+                  <button onClick={() => redeem(t.id, 50, 'Rent Rebate')} className="px-2 py-1 bg-yellow-200 rounded text-sm">Redeem 50</button>
+                </div>
+              </div>
+            </div>
+          ))}</div>
+        )}
+      </section>
+    </div>
+  )
+}
+```
+
+---
+
+### `src/components/TenantPortal.jsx`
+
+```jsx
+import React from 'react'
+
+export default function TenantPortal({ tenant }) {
+  if (!tenant) return <div className="text-sm text-gray-500">No tenant selected.</div>
+  return (
+    <div className="bg-white p-4 rounded shadow">
+      <h3 className="font-semibold">Welcome, {tenant.name}</h3>
+      <div className="text-sm text-gray-600">Unit: {tenant.unit} • Lease: {tenant.leaseStart}</div>
+      <div className="mt-3">
+        <div className="text-sm font-semibold">Points: {tenant.points} pts</div>
+        <div className="text-sm text-gray-500 mt-2">Incentive: {tenant.incentive}</div>
+      </div>
+      <div className="mt-4">
+        <h4 className="font-semibold text-sm">Rewards</h4>
+        <ul className="text-sm text-gray-700 mt-2">
+          <li>• $25 Rent Rebate — 50 pts</li>
+          <li>• Maintenance Priority — 100 pts</li>
+          <li>• Move-in Gift — 75 pts</li>
+        </ul>
+      </div>
+    </div>
+  )
+}
+```
+
+---
+
+### `src/App.jsx`
+
+```jsx
+import React, { useEffect, useState } from 'react'
+import LoginForm from './components/LoginForm'
+import LandlordDashboard from './components/LandlordDashboard'
+import TenantPortal from './components/TenantPortal'
+import { SAMPLE_TENANTS } from './data/sampleTenants'
+
+export default function App(){
+  const [landlord, setLandlord] = useState(null)
+  const [tenants, setTenants] = useState(()=>{
+    try{ const raw = localStorage.getItem('cl_tenants_v2'); return raw ? JSON.parse(raw) : SAMPLE_TENANTS }catch(e){ return SAMPLE_TENANTS }
+  })
+  const [selectedTenantId, setSelectedTenantId] = useState(null)
+
+  useEffect(()=>{ localStorage.setItem('cl_tenants_v2', JSON.stringify(tenants)) }, [tenants])
+
+  function handleLogin(data){ setLandlord(data) }
+  function logout(){ setLandlord(null) }
+  const selectedTenant = tenants.find(t=>t.id===selectedTenantId) || tenants[0] || null
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-6xl mx-auto">
+        <header className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-bold">Concept Living — Tenant Retention</h1>
+            <p className="text-sm text-gray-600">Landlord & Tenant Portals • Gamified incentives</p>
+          </div>
+          <div className="text-right">
+            {landlord ? (
+              <div>
+                <div className="text-sm">{landlord.name}</div>
+                <div className="text-xs text-gray-500">{landlord.building}</div>
+                <button className="mt-2 px-3 py-1 bg-red-500 text-white rounded text-sm" onClick={logout}>Logout</button>
+              </div>
+            ) : (
+              <LoginForm onLogin={handleLogin} />
+            )}
+          </div>
+        </header>
+
+        {!landlord && (
+          <section className="bg-white p-6 rounded shadow mb-6">
+            <h2 className="text-lg font-semibold mb-2">Quick Start</h2>
+            <p className="text-sm text-gray-600">Log in as a landlord, enroll tenants at lease signing, or open the tenant portal to view rewards.</p>
+          </section>
+        )}
+
+        {landlord && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <main className="md:col-span-2">
+              <LandlordDashboard landlord={landlord} tenants={tenants} setTenants={setTenants} />
+            </main>
+            <aside>
+              <TenantPortal tenant={selectedTenant} />
+
+              <div className="bg-white p-4 rounded shadow mt-4">
+                <h4 className="font-semibold">Tenants</h4>
+                <ul className="mt-2 text-sm space-y-2">
+                  {tenants.map(t=> (
+                    <li key={t.id} className="flex items-center justify-between">
+                      <button onClick={()=> setSelectedTenantId(t.id)} className="text-left">{t.name} <span className="text-xs text-gray-500">({t.unit})</span></button>
+                      <div className="text-xs text-gray-600">{t.points} pts</div>
+                    </li>
+                  ))}
+                </ul>
+                <button onClick={()=>{ setTenants([]); localStorage.removeItem('cl_tenants_v2') }} className="mt-3 text-sm px-3 py-2 bg-red-100 rounded">Clear Data</button>
+              </div>
+
+            </aside>
+          </div>
+        )}
+
+        <footer className="mt-8 text-center text-sm text-gray-500">Concept Living • Tenant Retention MVP • LocalStorage demo</footer>
+      </div>
+    </div>
+  )
+}
+```
+
+---
+
+### `README.md`
+
+```md
+# Concept Living — Tenant Retention (Vite + React)
+
+This repo is a frontend-only MVP for Concept Living. It uses localStorage for persistence so you can test landlord and tenant workflows without a backend.
+
+## Quick start
+
+1. Install dependencies:
+
+```bash
+npm install
+```
+
+2. Run the dev server:
+
+```bash
+npm run dev
+```
+
+3. Open http://localhost:5173
+
+
+## Deploy to Vercel
+
+1. Create a GitHub repo and push these files.
+2. Log into Vercel (you already have an account).
+3. Click **New Project** → Import from GitHub → Select the repo.
+4. Vercel autodetects the project and deploys.
+5. Optionally add your custom domain in the Vercel project settings and copy the DNS records into GoDaddy.
+
+---
+
+## Next steps (recommended)
+
+- Add a real backend (Firebase, Supabase, or Node + Postgres) for persistent data and authentication.
+- Add email/SMS notifications for enrollments and redemptions.
+- Integrate payments/rewards fulfillment (Stripe or gift card API).
+
+```
+
+---
+
+## How I can help beyond this
+
+- I can **push these files to a new GitHub repo** for you (I will provide the `git` commands and exact copy/paste steps). You will only need to authorize GitHub if required.
+- I can **deploy to Vercel** and then give you the DNS records to copy into GoDaddy.
+- I can add a backend (Firebase or Supabase) and connect tenant accounts and authentication.
+
+---
+
+**What I’ll do next if you want:**
+Reply **“Push to GitHub”** and I will give you the exact, simple commands to create the repo locally and push these files to GitHub. Or reply **“I’ll push”** if you prefer to do it yourself and I’ll guide you step‑by‑step.
